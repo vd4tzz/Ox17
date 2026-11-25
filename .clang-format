@@ -1,0 +1,11 @@
+BasedOnStyle: LLVM
+IndentWidth: 4
+AlignConsecutiveMacros: Consecutive        # căn giá trị của #define liền nhau
+AlignConsecutiveAssignments: Consecutive   # căn dấu =
+AlignConsecutiveDeclarations: Consecutive  # căn tên biến, tên trường struct
+AlignConsecutiveBitFields: Consecutive     # căn dấu : của bit-field
+ReflowComments: Never
+BreakAfterAttributes: Leave                # giữ nguyên cách xuống dòng sau [[...]]
+
+BinPackParameters: OnePerLine
+BinPackArguments: true

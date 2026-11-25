@@ -1,0 +1,10 @@
+[
+  {
+    "label": "Attach QEMU",
+    "adapter": "GDB",
+    "request": "attach",
+    "program": "$ZED_WORKTREE_ROOT/build/kernel.elf",
+    "target": "localhost:1234",
+    "cwd": "$ZED_WORKTREE_ROOT"
+  }
+]
