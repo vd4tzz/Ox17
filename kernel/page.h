@@ -1,0 +1,13 @@
+#pragma once
+
+#include "kernel/list.h"
+#include <stdint.h>
+
+#define PAGE_SIZE 4096UL
+#define PAGE_SHIF 12
+
+struct page {
+    unsigned int order;
+    unsigned int refcount;
+    list_elem    elem;
+};
