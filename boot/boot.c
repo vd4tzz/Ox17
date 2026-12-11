@@ -1,23 +1,18 @@
+#include "kernel/kprintf.h"
+#include "kernel/page_alloc.h"
 #include "limine.h"
 
 #include <arch/cpu.h>
 #include <kernel/main.h>
+#include <stddef.h>
 #include <stdint.h>
 
-/*
- * Requests to Limine. The bootloader looks for them between the start and
- * end markers; the linker script keeps the three sections together.
- */
 [[gnu::used, gnu::section(".limine_requests_start")]]
 static volatile uint64_t limine_requests_start[] = LIMINE_REQUESTS_START_MARKER;
 
 [[gnu::used, gnu::section(".limine_requests")]]
 static volatile uint64_t limine_base_revision[] = LIMINE_BASE_REVISION(6);
 
-/*
- * Asks Limine to bring the application processors into long mode and park
- * them
- */
 [[gnu::used, gnu::section(".limine_requests")]]
 static volatile struct limine_mp_request mp_request = {
     .id       = LIMINE_MP_REQUEST_ID,
@@ -27,43 +22,49 @@ static volatile struct limine_mp_request mp_request = {
     .flags = LIMINE_MP_REQUEST_X86_64_X2APIC,
 };
 
+[[gnu::used, gnu::section(".limine_requests")]]
+static volatile struct limine_memmap_request memmap_request = {
+    .id = LIMINE_MEMMAP_REQUEST_ID,
+};
+
+[[gnu::used, gnu::section(".limine_requests")]]
+static volatile struct limine_hhdm_request hhdm_request = {
+    .id = LIMINE_HHDM_REQUEST_ID,
+};
+
+[[gnu::used, gnu::section(".limine_requests")]]
+static volatile struct limine_executable_address_request exe_addr = {
+    .id = LIMINE_EXECUTABLE_ADDRESS_REQUEST_ID,
+};
+
 [[gnu::used, gnu::section(".limine_requests_end")]]
 static volatile uint64_t limine_requests_end[] = LIMINE_REQUESTS_END_MARKER;
 
-/*
- * Limine jumps here on an application processor, with interrupts off, the
- * page tables of the bootstrap processor and a stack of its own.
- *
- * That stack lies in bootloader reclaimable memory: before the kernel
- * reclaims it, each CPU has to move to a kernel stack.
- */
-static void ap_entry(struct limine_mp_info *info) {
+/* ------------------------------------------- */
+// Below symbols must be synchronized with entry.S
+
+#define BOOT_STACK_SIZE 16384
+#define AP_STACK_ORDER  2
+
+[[gnu::aligned(16)]]
+char boot_stack_end[BOOT_STACK_SIZE];
+
+char *const boot_stack_base = boot_stack_end + BOOT_STACK_SIZE;
+
+uint64_t ap_stack_base[MAX_CPUS];
+
+void ap_start(struct limine_mp_info *info);
+
+/* ------------------------------------------- */
+
+void ap_entry(struct limine_mp_info *info)
+{
     kmain_ap_start((unsigned int)info->extra_argument);
     kmain();
 }
 
-/* Number of CPUs the kernel will run */
-static unsigned int limine_cpu_count() {
-    struct limine_mp_response *response = mp_request.response;
-
-    // No response: only the bootstrap processor runs
-    if (response == nullptr) {
-        return 1;
-    }
-
-    if (response->cpu_count > MAX_CPUS) {
-        return MAX_CPUS;
-    }
-    return response->cpu_count;
-}
-
-/*
- * Start the application processors. They get numbers 1, 2, ... in the
- * order Limine lists them (0 is the bootstrap processor); CPUs numbered
- * MAX_CPUS or more are left parked. Returns without waiting for the
- * started CPUs to run.
- */
-static void aps_start() {
+static void aps_start()
+{
     struct limine_mp_response *response = mp_request.response;
 
     // No response: Limine found no other CPU or does not support MP
@@ -79,22 +80,71 @@ static void aps_start() {
             continue;
         }
 
+        char *stack = page_alloc_ptr(AP_STACK_ORDER);
+        if (stack == nullptr) {
+            break;
+        }
+        ap_stack_base[id] = (uint64_t)(stack + (PAGE_SIZE << AP_STACK_ORDER));
+
         info->extra_argument = id++;
 
-        // The CPU starts as soon as it sees goto_address change. The
-        // release store makes everything written before it visible first:
-        // extra_argument and all the state kmain_start() set up.
-        __atomic_store_n(&info->goto_address, ap_entry, __ATOMIC_RELEASE);
+        __atomic_store_n(&info->goto_address, ap_start, __ATOMIC_RELEASE);
     }
 }
 
-/* Entry point Limine bootloader jump to */
-void boot_entry() {
+static unsigned int limine_cpu_count()
+{
+    struct limine_mp_response *response = mp_request.response;
+
+    if (response == nullptr) {
+        return 0;
+    }
+
+    if (response->cpu_count > MAX_CPUS) {
+        return MAX_CPUS;
+    }
+    return response->cpu_count;
+}
+
+static inline uint64_t limine_memory_map(struct phys_mem_range *ranges)
+{
+    auto     entries = memmap_request.response->entries;
+    uint64_t size    = 0;
+    for (uint64_t i = 0; i < memmap_request.response->entry_count; i++) {
+        switch (entries[i]->type) {
+        case LIMINE_MEMMAP_USABLE:
+            ranges[size].type = PHYS_MEM_USABLE;
+            break;
+        case LIMINE_MEMMAP_BOOTLOADER_RECLAIMABLE:
+            ranges[size].type = PHYS_MEM_BOOTLOADER_RECLAIMABLE;
+            break;
+        default:
+            continue;
+        }
+        ranges[size].base   = entries[i]->base;
+        ranges[size].length = entries[i]->length;
+        size++;
+    }
+    return size;
+}
+
+void boot_entry()
+{
     if (!LIMINE_BASE_REVISION_SUPPORTED(limine_base_revision)) {
         cpu_halt();
     }
 
-    kmain_start(limine_cpu_count());
+    struct phys_mem_range ranges[64];
+
+    struct init_param init_param = {
+        .cpu_num       = limine_cpu_count(),
+        .hhdm_offset   = hhdm_request.response->offset,
+        .ranges        = ranges,
+        .ranges_size   = limine_memory_map(ranges),
+        .physical_base = exe_addr.response->physical_base,
+    };
+
+    kmain_start(&init_param);
     aps_start();
     kmain();
 }

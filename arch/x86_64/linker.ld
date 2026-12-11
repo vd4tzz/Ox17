@@ -1,6 +1,6 @@
 /* Linker script: đặt kernel ở đâu trong bộ nhớ */
 OUTPUT_FORMAT(elf64-x86-64)
-ENTRY(boot_entry)
+ENTRY(boot_start)
 
 PHDRS
 {
