@@ -3,7 +3,8 @@
 #include <arch/machine.h>
 #include <stdint.h>
 
-uint64_t spinlock_lock(struct spinlock *lock) {
+uint64_t spinlock_lock(struct spinlock *lock)
+{
     // Interrupts first: taken the other way round, an interrupt arriving
     // between the two steps could spin on the lock this CPU just took
     uint64_t flags = irq_save();
@@ -20,7 +21,8 @@ uint64_t spinlock_lock(struct spinlock *lock) {
     return flags;
 }
 
-void spinlock_unlock(struct spinlock *lock, uint64_t flags) {
+void spinlock_unlock(struct spinlock *lock, uint64_t flags)
+{
     // Release: every write made while holding the lock is visible to the
     // CPU that takes it next
     __atomic_store_n(&lock->locked, 0, __ATOMIC_RELEASE);

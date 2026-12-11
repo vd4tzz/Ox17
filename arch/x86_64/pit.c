@@ -28,7 +28,8 @@
  * Wait 'ms' milliseconds.
  * Used for calibrate other timer like local apic.
  */
-void pit_wait_ms(unsigned int ms) {
+void pit_wait_ms(unsigned int ms)
+{
     // PIT_FREQUENCY means the counter decreases PIT_FREQUENCY times in 1 second.
     // To wait `ms` milliseconds (less than 1 second), we calculate the count
     // corresponding to `ms`.

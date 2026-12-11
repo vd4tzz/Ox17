@@ -26,7 +26,8 @@
  */
 static inline void io_wait() { outb(0x80, 0); }
 
-void pic_disable() {
+void pic_disable()
+{
     // Initialization sequence: ICW1 on the command port, then ICW2 (vector
     // base), ICW3 (wiring between the two chips) and ICW4 on the data port
     outb(PIC_MASTER_COMMAND, ICW1_INIT);

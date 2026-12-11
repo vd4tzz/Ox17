@@ -218,20 +218,22 @@ static uint8_t ist_stacks[MAX_CPUS][IST_COUNT][IST_STACK_SIZE]
  * A TSS descriptor is 16 bytes: the low half has the layout of a segment
  * descriptor, the high half holds bits 63:32 of the base.
  */
-static inline void gdt_set_tss(struct gdt *gdt, struct tss *tss) {
+static inline void gdt_set_tss(struct gdt *gdt, struct tss *tss)
+{
     uint64_t base  = (uint64_t)tss;
     uint64_t limit = sizeof(*tss) - 1;
 
-    uint64_t low = (((base >> 24) & 0xFF) << 56) | FLAGS(FLAG_G_BYTE) |
-                   (((limit >> 16) & 0xF) << 48) |
-                   ACCESS(ACCESS_P_PRESENT | TSS_TYPE_AVAILABLE) |
-                   ((base & 0xFFFFFF) << 16) | (limit & 0xFFFF);
+    uint64_t low = (((base >> 24) & 0xFF) << 56) | FLAGS(FLAG_G_BYTE)
+                   | (((limit >> 16) & 0xF) << 48)
+                   | ACCESS(ACCESS_P_PRESENT | TSS_TYPE_AVAILABLE)
+                   | ((base & 0xFFFFFF) << 16) | (limit & 0xFFFF);
 
     gdt->entries[GDT_TSS / 8]     = low;
     gdt->entries[GDT_TSS / 8 + 1] = base >> 32;
 }
 
-static void gdt_load(struct gdt *gdt) {
+static void gdt_load(struct gdt *gdt)
+{
     struct desc_ptr ptr = {
         .limit = sizeof(gdt->entries) - 1,
         .base  = (uint64_t)gdt->entries,
@@ -261,7 +263,8 @@ static void gdt_load(struct gdt *gdt) {
     ltr(GDT_TSS);
 }
 
-void gdt_init_load(struct gdt *gdt, struct tss *tss, unsigned int cpu_id) {
+void gdt_init_load(struct gdt *gdt, struct tss *tss, unsigned int cpu_id)
+{
     for (int i = 0; i < IST_COUNT; i++) {
         // Stacks grow down: the TSS holds the address just past the top
         tss->ist[i] = (uint64_t)&ist_stacks[cpu_id][i][IST_STACK_SIZE];

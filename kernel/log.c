@@ -20,7 +20,8 @@ static struct ring     log_ring;
 static struct spinlock log_lock;
 
 /* Append the `length` bytes at `s` to `ring` */
-static void ring_write(struct ring *ring, const char *s, size_t length) {
+static void ring_write(struct ring *ring, const char *s, size_t length)
+{
     for (size_t i = 0; i < length; i++) {
         ring->data[ring->end] = s[i];
         ring->end             = (ring->end + 1) % RING_SIZE;
@@ -35,8 +36,8 @@ static void ring_write(struct ring *ring, const char *s, size_t length) {
  * return how many bytes were copied. When the ring has wrapped, its oldest
  * line may be cut at the start: it is left out.
  */
-static inline size_t
-ring_read(const struct ring *ring, char *buf, size_t size) {
+static inline size_t ring_read(const struct ring *ring, char *buf, size_t size)
+{
     size_t start   = ring->length < RING_SIZE ? 0 : ring->end;
     size_t skipped = 0;
 
@@ -63,7 +64,8 @@ ring_read(const struct ring *ring, char *buf, size_t size) {
  * into the ring; it also goes to the consoles when `level` is at most
  * log_threshold. Messages from different CPUs do not mix.
  */
-void log_write(enum log_level level, const char *s, size_t length) {
+void log_write(enum log_level level, const char *s, size_t length)
+{
     uint64_t flags = spinlock_lock(&log_lock);
 
     ring_write(&log_ring, s, length);
@@ -79,7 +81,8 @@ void log_write(enum log_level level, const char *s, size_t length) {
  * bytes. Returns the number of bytes copied; the result has no null at the
  * end. When the log does not fit, the newest messages are left out.
  */
-size_t log_read(char *buf, size_t size) {
+size_t log_read(char *buf, size_t size)
+{
     uint64_t flags = spinlock_lock(&log_lock);
 
     size_t copied = ring_read(&log_ring, buf, size);

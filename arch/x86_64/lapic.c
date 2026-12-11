@@ -51,7 +51,8 @@
  */
 static uint32_t lapic_timer_ticks;
 
-void lapic_init() {
+void lapic_init()
+{
     uint32_t eax, ebx, ecx, edx;
 
     cpuid(1, 0, &eax, &ebx, &ecx, &edx);
@@ -79,7 +80,8 @@ void lapic_init() {
  * Measure, against the PIT, how many Local APIC timer ticks pass in
  * LAPIC_TIMER_PERIOD_MS, and store it in lapic_timer_ticks
  */
-void lapic_timer_calibrate() {
+void lapic_timer_calibrate()
+{
     wrmsr(MSR_X2APIC_DIVIDE, DIVIDE_BY_16);
     wrmsr(MSR_X2APIC_LVT_TIMER, LVT_MASKED);
 
@@ -98,7 +100,8 @@ void lapic_timer_calibrate() {
     lapic_timer_ticks = UINT32_MAX - current;
 }
 
-void lapic_timer_start() {
+void lapic_timer_start()
+{
     wrmsr(MSR_X2APIC_DIVIDE, DIVIDE_BY_16);
     wrmsr(MSR_X2APIC_LVT_TIMER, LVT_TIMER_PERIODIC | VECTOR_LAPIC_TIMER);
     wrmsr(MSR_X2APIC_INITIAL_COUNT, lapic_timer_ticks);

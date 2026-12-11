@@ -52,7 +52,8 @@
  * 1 stop bit. Returns false if no UART answers on COM1: a byte sent in
  * loopback mode did not come back.
  */
-bool serial_init() {
+bool serial_init()
+{
     // Output is polled, so the chip must never raise an interrupt
     outb(REG_INTERRUPT_ENABLE, 0x00);
 
@@ -80,7 +81,8 @@ bool serial_init() {
 }
 
 /* Send byte `c`, waiting until the chip can take it */
-void serial_putc(char c) {
+void serial_putc(char c)
+{
     while ((inb(REG_LINE_STATUS) & LSR_THRE) == 0) {
         cpu_relax();
     }
@@ -91,7 +93,8 @@ void serial_putc(char c) {
  * Send the `length` bytes at `s`. Each "\n" goes out as "\r\n": terminals
  * need the carriage return to go back to the start of the line.
  */
-void serial_write(const char *s, size_t length) {
+void serial_write(const char *s, size_t length)
+{
     for (size_t i = 0; i < length; i++) {
         if (s[i] == '\n') {
             serial_putc('\r');

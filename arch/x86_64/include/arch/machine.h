@@ -10,7 +10,8 @@
  * Disable maskable interrupts on the calling CPU and return the rflags
  * they were disabled from, for irq_restore()
  */
-static inline uint64_t irq_save() {
+static inline uint64_t irq_save()
+{
     uint64_t flags;
 
     asm volatile("pushfq\n\t"
@@ -26,7 +27,8 @@ static inline uint64_t irq_save() {
  * Enable maskable interrupts again if they were enabled in `flags`, the
  * rflags irq_save() returned
  */
-static inline void irq_restore(uint64_t flags) {
+static inline void irq_restore(uint64_t flags)
+{
     if (flags & RFLAGS_IF) {
         sti();
     }

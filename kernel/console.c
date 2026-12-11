@@ -6,7 +6,8 @@
 static const struct console *consoles[CONSOLE_MAX];
 static size_t                console_count;
 
-bool console_register(const struct console *console) {
+bool console_register(const struct console *console)
+{
     if (console_count == CONSOLE_MAX) {
         return false;
     }
@@ -14,7 +15,8 @@ bool console_register(const struct console *console) {
     return true;
 }
 
-void console_write(const char *s, size_t length) {
+void console_write(const char *s, size_t length)
+{
     for (size_t i = 0; i < console_count; i++) {
         consoles[i]->write(s, length);
     }

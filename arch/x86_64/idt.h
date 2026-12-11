@@ -1,6 +1,5 @@
 #pragma once
 
-
 /* 0x00..0x1F: CPU exceptions, fixed by the CPU */
 #define EXCEPTION_COUNT      32
 #define VECTOR_NMI           2

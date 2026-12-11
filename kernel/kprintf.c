@@ -44,7 +44,8 @@ struct output {
  * Append `c` to `out`. Once the buffer is full, `c` is only counted: the
  * last byte stays free for the terminating null.
  */
-static void output_putc(struct output *out, char c) {
+static void output_putc(struct output *out, char c)
+{
     // less than not equal, since the last byte is reserved for '\0' in case
     // the buffer size reach to max size - 1.
     if (out->len + 1 < out->size) {
@@ -57,7 +58,8 @@ static void output_putc(struct output *out, char c) {
  * Append `count` copies of `c` to `out`. Copies past the end of the buffer
  * are only counted, so a huge width costs no time.
  */
-static void output_pad(struct output *out, char c, size_t count) {
+static void output_pad(struct output *out, char c, size_t count)
+{
     while (count > 0 && out->len + 1 < out->size) {
         output_putc(out, c);
         count--;
@@ -66,7 +68,8 @@ static void output_pad(struct output *out, char c, size_t count) {
 }
 
 /* Append the `length` bytes at `s` to `out` */
-static void output_bytes(struct output *out, const char *s, size_t length) {
+static void output_bytes(struct output *out, const char *s, size_t length)
+{
     for (size_t i = 0; i < length; i++) {
         output_putc(out, s[i]);
     }
@@ -76,10 +79,9 @@ static void output_bytes(struct output *out, const char *s, size_t length) {
  * Append the `length` bytes at `s` to `out`, padded with spaces to the width
  * of `spec`
  */
-static void output_padded(struct output     *out,
-                          const struct spec *spec,
-                          const char        *s,
-                          size_t             length) {
+static void output_padded(struct output *out, const struct spec *spec,
+                          const char *s, size_t length)
+{
     size_t padding = spec->width > length ? spec->width - length : 0;
 
     if (!spec->left) {
@@ -110,12 +112,10 @@ static void output_padded(struct output     *out,
  *   - neither: spaces before the prefix
  * When it is not, nothing is added: a number is never cut.
  */
-static void output_integer(struct output     *out,
-                           const struct spec *spec,
-                           uintmax_t          value,
-                           unsigned int       base,
-                           bool               upper,
-                           const char        *prefix) {
+static void output_integer(struct output *out, const struct spec *spec,
+                           uintmax_t value, unsigned int base, bool upper,
+                           const char *prefix)
+{
     const char *symbols = upper ? "0123456789ABCDEF" : "0123456789abcdef";
     // Base 2 needs the most digits: one per bit
     char   reversed[sizeof(uintmax_t) * CHAR_BIT];
@@ -156,7 +156,8 @@ static void output_integer(struct output     *out,
 }
 
 /* Take the next signed integer argument of type `length` */
-static intmax_t arg_signed(va_list *args, enum length length) {
+static intmax_t arg_signed(va_list *args, enum length length)
+{
     switch (length) {
     case LENGTH_L:
         return va_arg(*args, long);
@@ -170,7 +171,8 @@ static intmax_t arg_signed(va_list *args, enum length length) {
 }
 
 /* Take the next unsigned integer argument of type `length` */
-static uintmax_t arg_unsigned(va_list *args, enum length length) {
+static uintmax_t arg_unsigned(va_list *args, enum length length)
+{
     switch (length) {
     case LENGTH_L:
         return va_arg(*args, unsigned long);
@@ -188,7 +190,8 @@ static uintmax_t arg_unsigned(va_list *args, enum length length) {
  * INT_MAX are held at INT_MAX + 1: the output could not be counted in an
  * int anyway.
  */
-static size_t parse_number(const char **fmt) {
+static size_t parse_number(const char **fmt)
+{
     size_t value = 0;
 
     while (**fmt >= '0' && **fmt <= '9') {
@@ -204,7 +207,8 @@ static size_t parse_number(const char **fmt) {
 /*
  * Read the length modifier at `*fmt`, if any, and move `*fmt` past it
  */
-static enum length parse_length(const char **fmt) {
+static enum length parse_length(const char **fmt)
+{
     enum length length = LENGTH_NONE;
 
     if (**fmt == 'l') {
@@ -264,7 +268,8 @@ static enum length parse_length(const char **fmt) {
  * of `size` or more means the output was cut off. Returns a negative value if
  * the length does not fit in an int.
  */
-int vsnprintf(char *buf, size_t size, const char *fmt, va_list args) {
+int vsnprintf(char *buf, size_t size, const char *fmt, va_list args)
+{
     struct output out = {.buf = buf, .size = size, .len = 0};
 
     // Helpers take a pointer to a local copy: on x86_64 va_list is an
@@ -330,8 +335,8 @@ int vsnprintf(char *buf, size_t size, const char *fmt, va_list args) {
             intmax_t value    = arg_signed(&ap, spec.length);
             bool     negative = value < 0;
             // Negate as unsigned: -value overflows for INTMAX_MIN
-            uintmax_t magnitude =
-                negative ? 0 - (uintmax_t)value : (uintmax_t)value;
+            uintmax_t magnitude
+                = negative ? 0 - (uintmax_t)value : (uintmax_t)value;
             const char *sign = negative     ? "-"
                                : spec.plus  ? "+"
                                : spec.space ? " "
@@ -462,7 +467,8 @@ int vsnprintf(char *buf, size_t size, const char *fmt, va_list args) {
  * cut off. Returns what vsnprintf() returns for the formatted text, without
  * the tag.
  */
-int kprintf(const char *fmt, ...) {
+int kprintf(const char *fmt, ...)
+{
     // The tag of each level, all of the same width so messages line up
     static const char *const tags[] = {
         [LOG_LEVEL_ERROR] = "[error] ",

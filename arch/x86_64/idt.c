@@ -93,7 +93,8 @@ extern char lapic_spurious_stub[];
 
 static struct idt idt;
 
-static void idt_set_gate(struct idt *idt, int vector, uint64_t handler) {
+static void idt_set_gate(struct idt *idt, int vector, uint64_t handler)
+{
     struct gate *gate = &idt->gates[vector];
 
     gate->offset_low  = handler & 0xFFFF;
@@ -105,7 +106,8 @@ static void idt_set_gate(struct idt *idt, int vector, uint64_t handler) {
     gate->reserved    = 0;
 }
 
-void idt_init() {
+void idt_init()
+{
     for (int vector = 0; vector < EXCEPTION_COUNT; vector++) {
         idt_set_gate(&idt, vector, exception_stubs[vector]);
     }
@@ -125,7 +127,8 @@ void idt_init() {
     idt_set_gate(&idt, VECTOR_LAPIC_SPURIOUS, (uint64_t)lapic_spurious_stub);
 }
 
-void idt_load() {
+void idt_load()
+{
     struct desc_ptr ptr = {
         .limit = sizeof(idt.gates) - 1,
         .base  = (uint64_t)idt.gates,
@@ -135,7 +138,8 @@ void idt_load() {
 }
 
 /* Called by exception_common in idt_stubs.S for every vector but 0xFF */
-void interrupt_handler(struct interrupt_frame *frame) {
+void interrupt_handler(struct interrupt_frame *frame)
+{
     switch (frame->vector) {
     case VECTOR_LAPIC_TIMER:
         cpu_tick();

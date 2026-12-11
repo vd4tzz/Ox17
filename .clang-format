@@ -7,5 +7,10 @@ AlignConsecutiveBitFields: Consecutive     # căn dấu : của bit-field
 ReflowComments: Never
 BreakAfterAttributes: Leave                # giữ nguyên cách xuống dòng sau [[...]]
 
-BinPackParameters: OnePerLine
-BinPackArguments: true
+# AlignAfterOpenBracket: Align
+# BinPackParameters: BinPack
+# BinPackArguments: true
+
+BreakBeforeBraces: Linux
+
+BreakBeforeBinaryOperators: All

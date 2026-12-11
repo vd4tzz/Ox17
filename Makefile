@@ -1,6 +1,7 @@
-# NilOS - Makefile
-#   make       : build kernel + ảnh đĩa nilos.img
+# Ox17 - Makefile
+#   make       : build kernel + ảnh đĩa ox17.img
 #   make run   : chạy trong QEMU (boot BIOS)
+#   make debug : chạy QEMU, dừng chờ client GDB kết nối ở localhost:1234
 #   make clean : xoá file build
 #
 
@@ -32,14 +33,14 @@ SRCS := $(sort $(shell find kernel \
                             -type f \( -name '*.c' -o -name '*.S' \)))
 OBJS := $(addprefix build/,$(addsuffix .o,$(basename $(SRCS))))
 
-NIL_IMAGE   := nilos.img
+OX17_IMAGE   := ox17.img
 BUILD_DIR   := build
 KERNEL_ELF  := $(BUILD_DIR)/kernel.elf
 LIMINE_TOOL := $(BUILD_DIR)/limine-tool
 
-.PHONY: all run clean
+.PHONY: all run debug clean
 
-all: $(NIL_IMAGE)
+all: $(OX17_IMAGE)
 
 $(BUILD_DIR)/%.o: %.c
 	@mkdir -p $(dir $@)
@@ -55,7 +56,7 @@ $(KERNEL_ELF): $(OBJS) $(LINKER_SCRIPT)
 $(LIMINE_TOOL): limine/limine.c
 	$(CC) -O0 -std=c99 $< -o $@
 
-$(NIL_IMAGE): $(KERNEL_ELF) limine.conf $(LIMINE_TOOL)
+$(OX17_IMAGE): $(KERNEL_ELF) limine.conf $(LIMINE_TOOL)
 	rm -f $@
 	dd if=/dev/zero of=$@ bs=1M count=64 status=none
 	echo 'start=2048, type=0c, bootable' | sfdisk --quiet $@
@@ -65,10 +66,17 @@ $(NIL_IMAGE): $(KERNEL_ELF) limine.conf $(LIMINE_TOOL)
 	mcopy -i $@@@1M limine.conf limine/limine-bios.sys ::/boot/limine/
 	./$(LIMINE_TOOL) bios-install $@
 
-run: $(NIL_IMAGE)
+run: $(OX17_IMAGE)
+	qemu-system-x86_64 -M q35 -m 256M -cpu qemu64,+x2apic -smp 2 \
+		-drive format=raw,file=$(OX17_IMAGE) \
+		-serial stdio -no-reboot -display none
+
+# QEMU waits for a GDB client on localhost:1234 (-s) and does not start the
+# CPU until the client continues (-S)
+debug: $(OX17_IMAGE)
 	qemu-system-x86_64 -M q35 -m 256M -cpu qemu64,+x2apic -smp 1 \
-		-drive format=raw,file=$(IMAGE) \
-		-serial stdio -no-reboot
+		-drive format=raw,file=$(OX17_IMAGE) \
+		-serial stdio -no-reboot -no-shutdown -s -S
 
 clean:
 	rm -rf build $(IMAGE) $(LIMINE_TOOL)
