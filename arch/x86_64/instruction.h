@@ -77,3 +77,13 @@ static inline void sti() { asm volatile("sti" : : : "memory"); }
 static inline void hlt() { asm volatile("hlt" : : : "memory"); }
 
 static inline void pause() { asm volatile("pause" : : : "memory"); }
+
+static inline void invlpg(uintptr_t va)
+{
+    asm volatile("invlpg (%0)" :: "r"(va) : "memory");
+}
+
+static inline void write_cr3(uintptr_t ta)
+{
+    asm volatile("mov %0, %%cr3" : : "r"(ta) : "memory");
+}

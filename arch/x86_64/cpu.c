@@ -8,8 +8,11 @@
 
 #include <stdint.h>
 
+void no_execute_init();
+
 /* Model Specific Register holding the base address used by gs: accesses */
 #define MSR_GS_BASE 0xC0000101
+#define MSR_EFER    0xC0000080
 
 /*
  * The GS base of each CPU points to its own struct cpu, so code reads the
@@ -38,7 +41,8 @@ static struct cpu cpus[MAX_CPUS];
  * the shared IDT, enable its Local APIC, then point GS base to its struct
  * cpu. Runs with interrupts disabled.
  */
-static void cpu_setup(unsigned int id) {
+static void cpu_setup(unsigned int id)
+{
     struct cpu *cpu = &cpus[id];
 
     cpu->self = cpu;
@@ -51,12 +55,8 @@ static void cpu_setup(unsigned int id) {
     wrmsr(MSR_GS_BASE, (uint64_t)cpu);
 }
 
-/*
- * Set up the bootstrap processor (CPU 0) and what all CPUs share: the PIC,
- * the IDT and the timer calibration. Runs before the application
- * processors start.
- */
-void cpu_init() {
+void cpu_init()
+{
     pic_disable();
     idt_init();
 
@@ -64,14 +64,18 @@ void cpu_init() {
 
     lapic_timer_calibrate();
     lapic_timer_start();
+    no_execute_init();
 }
 
-void cpu_init_ap(unsigned int id) {
+void cpu_ap_init(unsigned int id)
+{
     cpu_setup(id);
     lapic_timer_start();
+    no_execute_init();
 }
 
-void cpu_idle() {
+void cpu_idle()
+{
     for (;;) {
         sti();
         hlt();
@@ -79,14 +83,16 @@ void cpu_idle() {
 }
 
 /* Stop the calling CPU for good, with interrupts disabled */
-void cpu_halt() {
+void cpu_halt()
+{
     for (;;) {
         cli();
         hlt();
     }
 }
 
-struct cpu *cpu_current() {
+struct cpu *cpu_current()
+{
     struct cpu *cpu;
 
     asm volatile("movq %%gs:0, %0" : "=r"(cpu));
@@ -95,3 +101,22 @@ struct cpu *cpu_current() {
 
 /* Count one Local APIC timer interrupt on the calling CPU */
 void cpu_tick() { cpu_current()->ticks++; }
+
+/*
+ * Turn on No-eXecute (AMD's name), also called Execute Disable (Intel's name).
+ * This cpu feature used for preventing execution code in a page
+ * by set bit 63 of PTE mapping to the page.
+ *
+ * Halt if cpu does not support.
+ */
+void no_execute_init()
+{
+    uint32_t eax, ebx, ecx, edx;
+    cpuid(0x80000001, 0, &eax, &ebx, &ecx, &edx);
+    if ((edx >> 20 & 1) == 1) {
+        uint64_t efer = rdmsr(MSR_EFER);
+        wrmsr(MSR_EFER, efer | 1UL << 11);
+    } else {
+        cpu_halt();
+    }
+}

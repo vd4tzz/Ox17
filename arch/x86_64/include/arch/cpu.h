@@ -7,7 +7,7 @@ struct cpu;
 
 void cpu_init();
 
-void cpu_init_ap(unsigned int id);
+void cpu_ap_init(unsigned int id);
 
 [[noreturn]]
 void cpu_idle();
