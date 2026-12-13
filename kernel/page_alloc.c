@@ -7,15 +7,15 @@
 #include <stdint.h>
 
 struct page           *mem_map;
-static uint64_t        num_pages;
+static size_t          num_pages;
 static struct list     freelists[MAX_ORDER + 1];
 static struct spinlock page_alloc_lock;
 
-static inline uint64_t     pa2pfn(uintptr_t addr) { return addr / PAGE_SIZE; }
-static inline uint64_t     page2pfn(struct page *p) { return p - mem_map; }
-static inline struct page *pfn2page(uint64_t pfn) { return mem_map + pfn; }
+static inline size_t       pa2pfn(uint64_t addr) { return addr >> PAGE_SHIFT; }
+static inline size_t       page2pfn(struct page *p) { return p - mem_map; }
+static inline struct page *pfn2page(size_t pfn) { return mem_map + pfn; }
 
-void page_alloc_init(struct phys_mem_range *ranges, uint64_t size)
+void page_alloc_init(struct phys_mem_range *ranges, size_t size)
 {
     // Initialize the free lists
     for (unsigned int order = 0; order <= MAX_ORDER; order++) {
@@ -26,10 +26,10 @@ void page_alloc_init(struct phys_mem_range *ranges, uint64_t size)
     // Find the largest range, which can hold mem_map
     uint64_t largest_range_start = 0;
     uint64_t largest_range_end   = 0;
-    for (uint64_t i = 0; i < size; i++) {
+    for (size_t i = 0; i < size; i++) {
         uint64_t start   = page_align_up(ranges[i].base);
         uint64_t end     = page_align_down(ranges[i].base + ranges[i].length);
-        uint64_t end_pfn = pa2pfn(end);
+        size_t   end_pfn = pa2pfn(end);
 
         if (end < start)
             continue;
@@ -47,20 +47,20 @@ void page_alloc_init(struct phys_mem_range *ranges, uint64_t size)
             largest_range_end   = end;
         }
     }
-    uint64_t mem_map_size = page_align_up(num_pages * sizeof(struct page));
+    size_t mem_map_size = page_align_up(num_pages * sizeof(struct page));
     if (largest_range_end - largest_range_start < mem_map_size) {
         // TODO panic once the kernel has it, no range can hold mem_map
     }
     uint64_t mem_map_start = largest_range_end - mem_map_size;
-    mem_map                = (void *)phys2virt(mem_map_start);
+    mem_map                = phys2ptr(mem_map_start);
 
     // Mark every page as in use. No real order equals UINT_MAX, so
     // page_free() never merges a block with these pages
-    for (uint64_t pfn = 0; pfn < num_pages; pfn++) {
+    for (size_t pfn = 0; pfn < num_pages; pfn++) {
         pfn2page(pfn)->order = UINT_MAX;
     }
 
-    for (uint64_t i = 0; i < size; i++) {
+    for (size_t i = 0; i < size; i++) {
         if (ranges[i].type != PHYS_MEM_USABLE) {
             continue;
         }
@@ -76,8 +76,8 @@ void page_alloc_init(struct phys_mem_range *ranges, uint64_t size)
             end = mem_map_start;
         }
 
-        uint64_t pfn     = pa2pfn(start);
-        uint64_t end_pfn = pa2pfn(end);
+        size_t pfn     = pa2pfn(start);
+        size_t end_pfn = pa2pfn(end);
         while (pfn < end_pfn) {
             unsigned int align_order
                 = pfn != 0 ? __builtin_ctzll(pfn) : MAX_ORDER;
@@ -136,11 +136,11 @@ void page_free(struct page *p)
     uint64_t flags = spinlock_lock(&page_alloc_lock);
 
     unsigned int cur_ord = p->order;
-    uint64_t     pfn     = page2pfn(p);
+    size_t       pfn     = page2pfn(p);
     p->refcount          = 0;
 
     while (cur_ord < MAX_ORDER) {
-        uint64_t buddy_pfn = pfn ^ (1UL << cur_ord);
+        size_t buddy_pfn = pfn ^ (1UL << cur_ord);
         if (buddy_pfn >= num_pages) {
             break;
         }

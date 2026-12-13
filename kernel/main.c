@@ -21,7 +21,7 @@ uint64_t     kernel_physical_base;
 static inline void map_kernel_part(char *start, char *end, uint64_t flags)
 {
     uintptr_t va = (uintptr_t)start;
-    uintptr_t pa = va - (uintptr_t)__image_start + kernel_physical_base;
+    uint64_t  pa = va - (uintptr_t)__image_start + kernel_physical_base;
 
     if (pagetable_map(kernel_pagetable, va, pa, end - start, flags) != 0) {
         cpu_halt();
@@ -36,11 +36,11 @@ void map_kernel_image()
     map_kernel_part(__data_start, __image_end, PAGE_WRITE);
 }
 
-void map_hhdm(struct phys_mem_range *ranges, uint64_t size)
+void map_hhdm(struct phys_mem_range *ranges, size_t size)
 {
 
-    for (uint64_t i = 0; i < size; i++) {
-        uintptr_t va = ranges[i].base + hhdm_offset;
+    for (size_t i = 0; i < size; i++) {
+        uintptr_t va = phys2virt(ranges[i].base);
         pagetable_map(kernel_pagetable, va, ranges[i].base, ranges[i].length,
                       PAGE_WRITE);
     }

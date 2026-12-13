@@ -89,15 +89,15 @@ pagetable_t pagetable_create()
     return pt;
 }
 
-int pagetable_map(pagetable_t pt, uintptr_t va, uintptr_t pa, uint64_t size,
+int pagetable_map(pagetable_t pt, uintptr_t va, uint64_t pa, size_t size,
                   uint64_t flags)
 {
     flags = pte_flags(flags);
 
-    for (uint64_t s = 0; s < size; s += PAGE_L0_SIZE) {
+    for (size_t s = 0; s < size; s += PAGE_L0_SIZE) {
         pte_t *pte = walk(pt, va, true);
         if (pte == nullptr) {
-            for (uint64_t r = 0; r < s; r += PAGE_L0_SIZE) {
+            for (size_t r = 0; r < s; r += PAGE_L0_SIZE) {
                 va -= PAGE_L0_SIZE;
                 pte  = walk(pt, va, false);
                 *pte = 0;
@@ -114,9 +114,9 @@ int pagetable_map(pagetable_t pt, uintptr_t va, uintptr_t pa, uint64_t size,
     return 0;
 }
 
-void pagetable_unmap(pagetable_t pt, uintptr_t va, uint64_t size)
+void pagetable_unmap(pagetable_t pt, uintptr_t va, size_t size)
 {
-    for (uint64_t s = 0; s < size; s += PAGE_L0_SIZE) {
+    for (size_t s = 0; s < size; s += PAGE_L0_SIZE) {
         pte_t *pte = walk(pt, va, false);
         *pte       = 0;
         invlpg(va);
