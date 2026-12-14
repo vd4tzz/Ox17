@@ -101,6 +101,9 @@ void page_alloc_init(struct phys_mem_range *ranges, size_t size)
 
 struct page *page_alloc(unsigned int order)
 {
+    if (order > MAX_ORDER)
+        return nullptr;
+
     uint64_t flags = spinlock_lock(&page_alloc_lock);
 
     // Find the smallest free block that is large enough

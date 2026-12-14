@@ -3,6 +3,8 @@
 #include <arch/machine.h>
 #include <stdint.h>
 
+void spinlock_init(struct spinlock *lock) { lock->locked = 0; }
+
 uint64_t spinlock_lock(struct spinlock *lock)
 {
     // Interrupts first: taken the other way round, an interrupt arriving

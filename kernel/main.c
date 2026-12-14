@@ -1,6 +1,7 @@
 #include <kernel/main.h>
 
 #include "arch/mem_layout.h"
+#include "kernel/kmalloc.h"
 #include "kernel/kprintf.h"
 #include "kernel/page_alloc.h"
 #include "pagetable.h"
@@ -59,6 +60,9 @@ void kmain_start(const struct init_param *init_param)
     hhdm_init(init_param->hhdm_offset);
     kprintf("hhdm:%lx\n", hhdm_offset);
     page_alloc_init(init_param->ranges, init_param->ranges_size);
+    if (kmalloc_init() != 0) {
+        cpu_halt();
+    }
 
     kernel_physical_base = init_param->physical_base;
     kernel_pagetable     = pagetable_create();

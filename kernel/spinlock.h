@@ -6,6 +6,8 @@ struct spinlock {
     uint32_t locked; /* 0 = free, 1 = held */
 };
 
+void spinlock_init(struct spinlock *lock);
+
 /*
  * Disable interrupts, then take `lock`.
  *
