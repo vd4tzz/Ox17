@@ -1,6 +1,6 @@
 #include <drivers/serial.h>
 
-#include <arch/machine.h>
+#include <arch/cpu.h>
 
 /*
  * This driver is only for x86/x64.

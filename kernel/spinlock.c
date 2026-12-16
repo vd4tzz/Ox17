@@ -1,6 +1,6 @@
 #include <kernel/spinlock.h>
 
-#include <arch/machine.h>
+#include <arch/cpu.h>
 #include <stdint.h>
 
 void spinlock_init(struct spinlock *lock) { lock->locked = 0; }

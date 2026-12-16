@@ -6,18 +6,15 @@
 #include "lapic.h"
 #include "pic.h"
 
+#include <kernel/panic.h>
+
 #include <stdint.h>
 
 void no_execute_init();
 
-/* Model Specific Register holding the base address used by gs: accesses */
 #define MSR_GS_BASE 0xC0000101
 #define MSR_EFER    0xC0000080
 
-/*
- * The GS base of each CPU points to its own struct cpu, so code reads the
- * struct of the CPU it runs on through gs.
- */
 struct cpu {
     // The address of struct cpu is stored in the GS base (IA32_GS_BASE).
     // To get that address we would use 'mov rax, gs:[0]',
@@ -27,32 +24,55 @@ struct cpu {
     // Therefore self pointer holds the address of its own struct cpu,
     // so reading gs:[0] gives that address.
     // self must stay the first field, at offset 0.
-    struct cpu  *self;
-    unsigned int id;
-    struct gdt   gdt;
-    struct tss   tss;
-    uint64_t     ticks;
+    struct cpu *self;
+    uint32_t    id;
+    uint32_t    lapicid;
+    struct gdt  gdt;
+    struct tss  tss;
+    uint64_t    ticks;
+    uint8_t     flags;
 };
 
 static struct cpu cpus[MAX_CPUS];
+static uint32_t   cpu_num = 0;
 
 /*
- * Part of the setup every CPU does on itself: load its GDT and TSS, load
- * the shared IDT, enable its Local APIC, then point GS base to its struct
- * cpu. Runs with interrupts disabled.
+ * Mark `cpu` as online.
+ *
+ * An online CPU has finished its setup and can safely take an NMI.
+ * Since online flag can be read by other cpu so it must be stored by
+ * atomic instruction.
  */
-static void cpu_setup(unsigned int id)
+static inline void set_online(struct cpu *cpu)
+{
+    __atomic_store_n(&cpu->flags, 1, __ATOMIC_SEQ_CST);
+}
+
+static inline bool online(struct cpu *cpu)
+{
+    return (__atomic_load_n(&cpu->flags, __ATOMIC_SEQ_CST) & 1) == 1;
+}
+
+static void cpu_setup(uint32_t id)
 {
     struct cpu *cpu = &cpus[id];
 
-    cpu->self = cpu;
-    cpu->id   = id;
-
     gdt_init_load(&cpu->gdt, &cpu->tss, id);
     idt_load();
-    lapic_init();
+    no_execute_init();
 
+    cpu->self    = cpu;
+    cpu->id      = id;
+    cpu->lapicid = lapic_init();
+
+    // write address of cpu struct to gs base register
     wrmsr(MSR_GS_BASE, (uint64_t)cpu);
+
+    __atomic_fetch_add(&cpu_num, 1, __ATOMIC_SEQ_CST);
+    set_online(cpu);
+    if (panicking()) {
+        cpu_halt();
+    }
 }
 
 void cpu_init()
@@ -64,14 +84,12 @@ void cpu_init()
 
     lapic_timer_calibrate();
     lapic_timer_start();
-    no_execute_init();
 }
 
-void cpu_ap_init(unsigned int id)
+void cpu_ap_init(uint32_t id)
 {
     cpu_setup(id);
     lapic_timer_start();
-    no_execute_init();
 }
 
 void cpu_idle()
@@ -82,7 +100,6 @@ void cpu_idle()
     }
 }
 
-/* Stop the calling CPU for good, with interrupts disabled */
 void cpu_halt()
 {
     for (;;) {
@@ -91,7 +108,7 @@ void cpu_halt()
     }
 }
 
-struct cpu *cpu_current()
+static inline struct cpu *cpu_current()
 {
     struct cpu *cpu;
 
@@ -99,8 +116,7 @@ struct cpu *cpu_current()
     return cpu;
 }
 
-/* Count one Local APIC timer interrupt on the calling CPU */
-void cpu_tick() { cpu_current()->ticks++; }
+uint32_t cpu_id() { return cpu_current()->id; }
 
 /*
  * Turn on No-eXecute (AMD's name), also called Execute Disable (Intel's name).
@@ -118,5 +134,23 @@ void no_execute_init()
         wrmsr(MSR_EFER, efer | 1UL << 11);
     } else {
         cpu_halt();
+    }
+}
+
+/*
+ * Stop other cpus (excluding self)
+ *
+ * Using lapic send NMI interupt to other online cpu.
+ */
+void stop_other_cpus()
+{
+    unsigned int self = cpu_current()->id;
+    for (unsigned int i = 0; i < MAX_CPUS; i++) {
+        struct cpu *cpu = &cpus[i];
+
+        if (i == self || !online(cpu))
+            continue;
+
+        lapic_send_nmi(cpu->lapicid);
     }
 }

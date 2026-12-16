@@ -6,6 +6,7 @@
 #include "pic.h"
 
 #include <arch/cpu.h>
+#include <kernel/panic.h>
 #include <stdint.h>
 
 /*
@@ -141,8 +142,14 @@ void idt_load()
 void interrupt_handler(struct interrupt_frame *frame)
 {
     switch (frame->vector) {
+    case VECTOR_NMI:
+        if (panicking()) {
+            cpu_halt();
+        }
+        panic("unexpected NMI\n");
+        return;
+
     case VECTOR_LAPIC_TIMER:
-        cpu_tick();
         lapic_eoi();
         return;
 

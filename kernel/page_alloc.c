@@ -1,6 +1,7 @@
 #include "page_alloc.h"
 #include "arch/mem_layout.h"
 #include "kernel/list.h"
+#include "kernel/panic.h"
 #include "kernel/spinlock.h"
 #include "page.h"
 #include <limits.h>
@@ -49,7 +50,7 @@ void page_alloc_init(struct phys_mem_range *ranges, size_t size)
     }
     size_t mem_map_size = page_align_up(num_pages * sizeof(struct page));
     if (largest_range_end - largest_range_start < mem_map_size) {
-        // TODO panic once the kernel has it, no range can hold mem_map
+        PANIC("Do not enough memory for memmap");
     }
     uint64_t mem_map_start = largest_range_end - mem_map_size;
     mem_map                = phys2ptr(mem_map_start);

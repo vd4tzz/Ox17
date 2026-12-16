@@ -59,7 +59,7 @@ void ap_start(struct limine_mp_info *info);
 
 void ap_entry(struct limine_mp_info *info)
 {
-    kmain_ap_start((unsigned int)info->extra_argument);
+    kmain_ap_start((uint32_t)info->extra_argument);
     kmain();
 }
 
@@ -72,7 +72,7 @@ static void aps_start()
         return;
     }
 
-    unsigned int id = 1;
+    uint32_t id = 1;
     for (uint64_t i = 0; i < response->cpu_count && id < MAX_CPUS; i++) {
         struct limine_mp_info *info = response->cpus[i];
 

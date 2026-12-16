@@ -467,7 +467,7 @@ int vsnprintf(char *buf, size_t size, const char *fmt, va_list args)
  * cut off. Returns what vsnprintf() returns for the formatted text, without
  * the tag.
  */
-int kprintf(const char *fmt, ...)
+int vkprintf(const char *fmt, va_list args)
 {
     // The tag of each level, all of the same width so messages line up
     static const char *const tags[] = {
@@ -493,10 +493,7 @@ int kprintf(const char *fmt, ...)
     // remain buffer size
     size_t buf_size = sizeof(buf) - tag_length;
 
-    va_list args;
-    va_start(args);
     int length = vsnprintf(buf + tag_length, buf_size, fmt, args);
-    va_end(args);
 
     size_t log_len = tag_length;
     if (length < 0 || (size_t)length >= buf_size) {
@@ -509,5 +506,14 @@ int kprintf(const char *fmt, ...)
     }
 
     log_write(level, buf, log_len);
+    return length;
+}
+
+int kprintf(const char *fmt, ...)
+{
+    va_list args;
+    va_start(args);
+    int length = vkprintf(fmt, args);
+    va_end(args);
     return length;
 }

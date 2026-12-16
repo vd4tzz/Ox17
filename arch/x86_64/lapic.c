@@ -51,7 +51,7 @@
  */
 static uint32_t lapic_timer_ticks;
 
-void lapic_init()
+uint32_t lapic_init()
 {
     uint32_t eax, ebx, ecx, edx;
 
@@ -74,6 +74,8 @@ void lapic_init()
     // Software-enable the Local APIC so it delivers interrupts to the cpu.
     // Simultaneously, set the vector number for spurious interrupt.
     wrmsr(MSR_X2APIC_SPURIOUS, SPURIOUS_ENABLE | VECTOR_LAPIC_SPURIOUS);
+
+    return lapic_id();
 }
 
 /*
@@ -108,3 +110,42 @@ void lapic_timer_start()
 }
 
 void lapic_eoi() { wrmsr(MSR_X2APIC_EOI, 0); }
+
+#define X2APIC_ICR 0x830
+
+/*
+ * Send NMI to other cpus excluding self
+ *
+ * Delivery mode         (bits 8 - 10) : 0x4 (NMI)
+ * Level                 (bits 14)     : 0x1
+ * Destination Shorthand (bits 18 - 19): 0x3 (All excluding self)
+ */
+void lapic_send_nmi_others()
+{
+    // (0x4 << 8 | 0x1 << 14 | 0x3 << 18) -> 0xC4400
+    wrmsr(X2APIC_ICR, 0xC4400);
+}
+
+#define MSR_X2APIC_ID 0x802
+
+/*
+ * x2APIC ID of the calling CPU.
+ *
+ * rdmsr(MSR_X2APIC_ID) returns the local APIC ID in 64 bits, but
+ * the upper 32 bits are reserved. The ICR destination field is
+ * also 32 bits wide.
+ */
+uint32_t lapic_id() { return (uint32_t)rdmsr(MSR_X2APIC_ID); }
+
+/*
+ * Send an NMI to the CPU whose x2APIC ID is `id`.
+ *
+ * Destination           (bits 32 - 63): id
+ * Delivery mode         (bits 8 - 10) : 0x4 (NMI)
+ * Level                 (bits 14)     : 0x1
+ * Destination Shorthand (bits 18 - 19): 0x0 (No shorthand)
+ */
+void lapic_send_nmi(uint32_t id)
+{
+    wrmsr(X2APIC_ICR, ((uint64_t)id << 32) | (0x4 << 8) | (0x1 << 14));
+}

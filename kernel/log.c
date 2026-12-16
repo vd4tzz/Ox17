@@ -1,6 +1,6 @@
-#include <kernel/log.h>
-
 #include <kernel/console.h>
+#include <kernel/log.h>
+#include <kernel/panic.h>
 #include <kernel/spinlock.h>
 #include <stdint.h>
 
@@ -66,14 +66,19 @@ static inline size_t ring_read(const struct ring *ring, char *buf, size_t size)
  */
 void log_write(enum log_level level, const char *s, size_t length)
 {
-    uint64_t flags = spinlock_lock(&log_lock);
+    uint64_t flags;
+    bool     panic = panicking();
+
+    if (!panic)
+        flags = spinlock_lock(&log_lock);
 
     ring_write(&log_ring, s, length);
     if (level <= log_threshold) {
         console_write(s, length);
     }
 
-    spinlock_unlock(&log_lock, flags);
+    if (!panic)
+        spinlock_unlock(&log_lock, flags);
 }
 
 /*
