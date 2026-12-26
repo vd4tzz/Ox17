@@ -17,3 +17,6 @@ uint64_t spinlock_lock(struct spinlock *lock);
 
 /* Release `lock`, then restore the interrupt state saved by spinlock_lock() */
 void spinlock_unlock(struct spinlock *lock, uint64_t flags);
+
+void __spinlock_lock(struct spinlock *lock);
+void __spinlock_unlock(struct spinlock *lock);

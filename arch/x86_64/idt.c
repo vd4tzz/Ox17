@@ -4,9 +4,12 @@
 #include "instruction.h"
 #include "lapic.h"
 #include "pic.h"
+#include "trapframe.h"
 
 #include <arch/cpu.h>
 #include <kernel/panic.h>
+#include <kernel/scheduler.h>
+#include <kernel/timer.h>
 #include <stdint.h>
 
 /*
@@ -71,18 +74,6 @@ struct idt {
     struct gate gates[IDT_ENTRIES];
 } __attribute__((aligned(16)));
 
-/*
- * Stack after exception_common in idt_stubs.S has saved the general
- * registers: the last register pushed is at the lowest address.
- */
-struct interrupt_frame {
-    uint64_t r15, r14, r13, r12, r11, r10, r9, r8;
-    uint64_t rbp, rdi, rsi, rdx, rcx, rbx, rax;
-    uint64_t vector;
-    uint64_t error_code; /* 0 when the CPU pushes none */
-    uint64_t rip, cs, rflags, rsp, ss;
-};
-
 /* Entry points from idt_stubs.S, indexed by vector */
 extern const uint64_t exception_stubs[EXCEPTION_COUNT];
 
@@ -139,7 +130,7 @@ void idt_load()
 }
 
 /* Called by exception_common in idt_stubs.S for every vector but 0xFF */
-void interrupt_handler(struct interrupt_frame *frame)
+void interrupt_handler(struct trapframe *frame)
 {
     switch (frame->vector) {
     case VECTOR_NMI:
@@ -151,6 +142,11 @@ void interrupt_handler(struct interrupt_frame *frame)
 
     case VECTOR_LAPIC_TIMER:
         lapic_eoi();
+        if (CURRENT_CPU->id == 0) {
+            tick++;
+            timer_tick();
+        }
+        scheduler_tick();
         return;
 
     case VECTOR_PIC_SPURIOUS_MASTER:

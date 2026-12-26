@@ -84,6 +84,15 @@ lapic_spurious_stub:
  * System V ABI requires.
  */
 exception_common:
+    /*
+     * Check first 2 bit in cs saved on stack (CPL).
+     *  00 = interrupt occur in kernel space, then swap gs.
+     *  11 = interrupt occur in user space.
+     */
+    testb $3, 24(%rsp)
+    jz 1f
+    swapgs
+1:
     pushq %rax
     pushq %rbx
     pushq %rcx
@@ -120,6 +129,11 @@ exception_common:
     popq %rbx
     popq %rax
     addq $16, %rsp      /* drop vector and error code */
+
+    testb $3, 8(%rsp)
+    jz 1f
+    swapgs
+1:
     iretq
 
 /* Stub addresses indexed by vector, read by idt_init() */

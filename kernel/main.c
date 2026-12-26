@@ -4,7 +4,12 @@
 #include "kernel/kmalloc.h"
 #include "kernel/kprintf.h"
 #include "kernel/page_alloc.h"
+#include "kernel/spinlock.h"
+#include "kernel/thread.h"
 #include "pagetable.h"
+#include "scheduler.h"
+#include "timer.h"
+#include "waitq.h"
 #include <arch/cpu.h>
 #include <drivers/serial.h>
 #include <stdint.h>
@@ -47,9 +52,41 @@ void map_hhdm(struct phys_mem_range *ranges, size_t size)
     }
 }
 
+struct spinlock l;
+bool            flag = false;
+struct waitq    wq;
+
+void task1()
+{
+    kprintf("task1 \n");
+    spinlock_lock(&l);
+
+    if (flag == false)
+        waitq_sleep_timeout(&wq, &l, 1000);
+
+    kprintf("task1 end with flag %s\n", flag == true ? "true" : "false");
+    __spinlock_unlock(&l);
+}
+
+void task2()
+{
+    kprintf("task2\n");
+    uint64_t r = 1 << 28;
+    while (r--) {
+    }
+
+    spinlock_lock(&l);
+    flag = true;
+    __spinlock_unlock(&l);
+    waitq_wakeup(&wq);
+    kprintf("task2 end \n");
+}
+
 void kmain_start(const struct init_param *init_param)
 {
     cpu_init();
+
+    timer_init();
 
     if (serial_init()) {
         console_register(&serial_console);
@@ -73,6 +110,11 @@ void kmain_start(const struct init_param *init_param)
     map_kernel_image();
     map_hhdm(init_param->ranges, init_param->ranges_size);
     pagetable_switch(kernel_pagetable);
+
+    scheduler_init();
+    waitq_init(&wq);
+    scheduler_add(thread_create((void *)task1, nullptr));
+    scheduler_add(thread_create((void *)task2, nullptr));
 }
 
 void kmain_ap_start(unsigned int id)
@@ -81,8 +123,4 @@ void kmain_ap_start(unsigned int id)
     pagetable_switch(kernel_pagetable);
 }
 
-void kmain()
-{
-    kprintf("kmain\n");
-    cpu_idle();
-}
+void kmain() { scheduler_run(); }

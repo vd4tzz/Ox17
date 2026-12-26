@@ -21,13 +21,13 @@
 #define APIC_BASE_EXTD (1 << 10)
 #define APIC_BASE_EN   (1 << 11)
 
-/* x2APIC registers: MSR 0x800 + (xAPIC register offset >> 4) */
 #define MSR_X2APIC_EOI           0x80B
 #define MSR_X2APIC_SPURIOUS      0x80F
 #define MSR_X2APIC_LVT_TIMER     0x832
 #define MSR_X2APIC_INITIAL_COUNT 0x838
 #define MSR_X2APIC_CURRENT_COUNT 0x839
 #define MSR_X2APIC_DIVIDE        0x83E
+#define MSR_X2APIC_ID            0x802
 
 /*
  * Spurious interrupt vector register: bits 7:0 vector, bit 8 software
@@ -125,8 +125,6 @@ void lapic_send_nmi_others()
     // (0x4 << 8 | 0x1 << 14 | 0x3 << 18) -> 0xC4400
     wrmsr(X2APIC_ICR, 0xC4400);
 }
-
-#define MSR_X2APIC_ID 0x802
 
 /*
  * x2APIC ID of the calling CPU.

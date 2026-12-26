@@ -31,3 +31,17 @@ void spinlock_unlock(struct spinlock *lock, uint64_t flags)
 
     irq_restore(flags);
 }
+
+void __spinlock_lock(struct spinlock *lock)
+{
+    while (__atomic_exchange_n(&lock->locked, 1, __ATOMIC_ACQUIRE) != 0) {
+        while (__atomic_load_n(&lock->locked, __ATOMIC_RELAXED) != 0) {
+            cpu_relax();
+        }
+    }
+}
+
+void __spinlock_unlock(struct spinlock *lock)
+{
+    __atomic_store_n(&lock->locked, 0, __ATOMIC_RELEASE);
+}

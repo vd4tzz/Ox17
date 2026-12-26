@@ -67,7 +67,7 @@ $(OX17_IMAGE): $(KERNEL_ELF) limine.conf $(LIMINE_TOOL)
 	./$(LIMINE_TOOL) bios-install $@
 
 run: $(OX17_IMAGE)
-	qemu-system-x86_64 -M q35 -m 256M -cpu qemu64,+x2apic -smp 2 \
+	qemu-system-x86_64 -M q35 -m 256M -cpu qemu64,+x2apic -smp 3 \
 		-drive format=raw,file=$(OX17_IMAGE) \
 		-serial stdio -no-reboot -display none
 

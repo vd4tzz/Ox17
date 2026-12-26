@@ -1,8 +1,9 @@
-#include "arch/mem_layout.h"
-#include "arch/x86_64/instruction.h"
+#include <arch/mem_layout.h>
 
 #include <kernel/page_alloc.h>
 #include <kernel/pagetable.h>
+
+#include "instruction.h"
 
 #include <stddef.h>
 #include <stdint.h>
@@ -89,6 +90,35 @@ pagetable_t pagetable_create()
     return pt;
 }
 
+void pagetable_destroy(pagetable_t pt)
+{
+    for (int i = 0; i < 256; i++) {
+        if ((pt->entries[i] & PTE_P) == 0)
+            continue;
+
+        pagetable_t lv2 = phys2ptr(PTE_PADDR(pt->entries[i]));
+        for (int j = 0; j < 512; j++) {
+            if ((lv2->entries[j] & PTE_P) == 0)
+                continue;
+
+            pagetable_t lv1 = phys2ptr(PTE_PADDR(lv2->entries[j]));
+            for (int k = 0; k < 512; k++) {
+                if (lv1->entries[k] & PTE_P)
+                    page_free_ptr(phys2ptr(PTE_PADDR(lv1->entries[k])));
+            }
+            page_free_ptr(lv1);
+        }
+        page_free_ptr(lv2);
+    }
+    page_free_ptr(pt);
+}
+
+void pagetable_map_kernel(pagetable_t pt)
+{
+    for (int i = 256; i < 512; i++)
+        pt->entries[i] = kernel_pagetable->entries[i];
+}
+
 int pagetable_map(pagetable_t pt, uintptr_t va, uint64_t pa, size_t size,
                   uint64_t flags)
 {
@@ -125,3 +155,9 @@ void pagetable_unmap(pagetable_t pt, uintptr_t va, size_t size)
 }
 
 void pagetable_switch(pagetable_t pt) { write_cr3(ptr2phys(pt)); }
+
+uint64_t pagetable_translate(pagetable_t pt, uintptr_t va)
+{
+    pte_t *pte = walk(pt, va, false);
+    return pte == nullptr ? 0 : PTE_PADDR(*pte);
+}

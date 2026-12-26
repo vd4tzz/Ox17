@@ -15,5 +15,4 @@ void kmain_start(const struct init_param *init_param);
 
 void kmain_ap_start(unsigned int id);
 
-[[noreturn]]
 void kmain();

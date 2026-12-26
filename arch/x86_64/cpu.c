@@ -14,27 +14,17 @@ void no_execute_init();
 
 #define MSR_GS_BASE 0xC0000101
 #define MSR_EFER    0xC0000080
-
-struct cpu {
-    // The address of struct cpu is stored in the GS base (IA32_GS_BASE).
-    // To get that address we would use 'mov rax, gs:[0]',
-    // but gs:[0] does not return the GS base itself:
-    // it returns the value stored at that address,
-    // which is the first field of struct cpu.
-    // Therefore self pointer holds the address of its own struct cpu,
-    // so reading gs:[0] gives that address.
-    // self must stay the first field, at offset 0.
-    struct cpu *self;
-    uint32_t    id;
-    uint32_t    lapicid;
-    struct gdt  gdt;
-    struct tss  tss;
-    uint64_t    ticks;
-    uint8_t     flags;
-};
+#define MSR_LSTAR   0xC0000082
+#define MSR_STAR    0xC0000081
+#define MSR_SFMASK  0xC0000084
 
 static struct cpu cpus[MAX_CPUS];
 static uint32_t   cpu_num = 0;
+
+// syscall_entry.S
+extern void syscall_entry(void);
+
+void syscall_enable();
 
 /*
  * Mark `cpu` as online.
@@ -73,6 +63,8 @@ static void cpu_setup(uint32_t id)
     if (panicking()) {
         cpu_halt();
     }
+
+    syscall_enable();
 }
 
 void cpu_init()
@@ -92,13 +84,7 @@ void cpu_ap_init(uint32_t id)
     lapic_timer_start();
 }
 
-void cpu_idle()
-{
-    for (;;) {
-        sti();
-        hlt();
-    }
-}
+void cpu_idle() { asm volatile("sti\n\thlt\n\tcli" : : : "memory"); }
 
 void cpu_halt()
 {
@@ -108,7 +94,7 @@ void cpu_halt()
     }
 }
 
-static inline struct cpu *cpu_current()
+struct cpu *cpu_current()
 {
     struct cpu *cpu;
 
@@ -153,4 +139,38 @@ void stop_other_cpus()
 
         lapic_send_nmi(cpu->lapicid);
     }
+}
+
+/*
+ * Turn on and setup for syscall instruction.
+ */
+void syscall_enable()
+{
+    // set bit 0 (SCE - Syscall Enable) of EFER register
+    uint64_t efer = rdmsr(MSR_EFER);
+    wrmsr(MSR_EFER, efer | 1);
+
+    // write address of syscall_entry to LSTAR register.
+    // CPU use LSTAR register to jump to syscall_entry function
+    // when performing syscall instruction.
+    wrmsr(MSR_LSTAR, (uint64_t)syscall_entry);
+
+    // STAR register holds the base selectors for CS and SS.
+    // bits 32-47, syscall: CS = base, SS = base + 8.
+    // bits 48-63, sysretq: SS = base + 8, CS = base + 16.
+    // Base for sysretq is kernel data because user data and
+    // user code come right after it in GDT. OR 3 for ring 3.
+    wrmsr(MSR_STAR, (((uint64_t)GDT_KERNEL_DATA | 3) << 48)
+                        | ((uint64_t)GDT_KERNEL_CODE << 32));
+
+    // Mask apply to rflag register when entering to syscall.
+    // Here set bit 9 to turn off interrupt.
+    wrmsr(MSR_SFMASK, 1 << 9);
+}
+
+void cpu_set_kstack(uint64_t stack)
+{
+    struct cpu *cpu = CURRENT_CPU;
+    cpu->tss.rsp[0] = stack;
+    cpu->kstack     = stack;
 }
